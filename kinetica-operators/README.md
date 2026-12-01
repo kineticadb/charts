@@ -186,7 +186,13 @@ What the operator renders when HA is enabled:
 ### Two-site example
 
 Two Kubernetes clusters (any mix of EKS, AKS, on-prem), one Kafka both can reach, and one helm install per
-site. Each site is reached at its own name, served by that site's CB Proxy on port 8082.
+site. Each site is reached at its own name on port 8082, and clients are given both addresses. This is the
+plain shape, without the CB Proxy; "Adding the CB Proxy" below puts a proxy in front of each site.
+
+Give each site one name and use it everywhere: `kineticacluster.name` (the KineticaCluster, and the prefix
+of its Secrets and Services), `kineticacluster.gpudbCluster.clusterName` (the database's cluster name) and
+the site's entry in `config.ha.clusters`. `<clusterName>` in this section is that name. `haRingName` is the
+same on every site.
 
 1. In **both** clusters, create the Secrets in the DB namespace. The first two must hold the same values
    on both sites:
@@ -194,29 +200,29 @@ site. Each site is reached at its own name, served by that site's CB Proxy on po
    ```bash
    kubectl -n gpudb create secret generic <clusterName>-internal-password-secret --from-literal=PASSWORD='<shared admin password>'
    kubectl -n gpudb create secret generic <clusterName>-crypto-secret --from-literal=SECRET_KEY='<shared key>'
-   kubectl -n gpudb create secret generic cb-proxy-probe-auth --from-literal=auth='admin:<shared admin password>'
-   kubectl -n gpudb create secret tls site-tls --cert=<site certificate> --key=<site key>
    # only when Kafka needs credentials:
    kubectl -n gpudb create secret generic ring-kafka-creds --from-literal=username='<user>' --from-literal=password='<password>'
    ```
 
-2. Install site A with these values (also shipped as `examples/ha-site-with-cb-proxy.yaml`) on top of the
-   usual ones for the platform. Site B uses the same file
-   with `site-a` and `site-b` swapped in `kineticacluster.name`, `workbench.clusterRef.name`,
-   `publicAddress`, `publicURLBase` and `doorman.ha.peer.host`; the `clusters` list is identical on both.
+2. Install site A with these values (also shipped as `examples/ha-site-without-cb-proxy.yaml`) on top of
+   the usual ones for the platform. Site B uses the same file with `site-a` and `site-b` swapped in
+   `kineticacluster.name`, `clusterName`, `workbench.clusterRef.name`, `publicAddress` and `publicURLBase`;
+   the `clusters` list and `haRingName` are identical on both.
 
    ```yaml
    kineticacluster:
      name: site-a
      gpudbCluster:
+       clusterName: site-a
+       haRingName: example-ring
        config:
          ha:
            enable: true
            clusters:
              - name: site-a
-               url: https://site-a.example.com:8082/gpudb-0
+               url: http://site-a.example.com:8082/gpudb-0
              - name: site-b
-               url: https://site-b.example.com:8082/gpudb-0
+               url: http://site-b.example.com:8082/gpudb-0
            kafka:
              brokers:
                - host: kafka.example.com
@@ -228,11 +234,44 @@ site. Each site is reached at its own name, served by that site's CB Proxy on po
            service:
              type: LoadBalancer            # plus the cloud's internal load balancer annotations
          network:
-           publicAddress: https://site-a.example.com
-           publicURLBase: https://site-a.example.com:8082
+           publicAddress: http://site-a.example.com
+           publicURLBase: http://site-a.example.com:8082
    workbench:
      clusterRef:
        name: site-a
+   doorman:
+     install: false
+   ```
+
+3. Point DNS for `site-a.example.com` and `site-b.example.com` at the load balancer of each site's
+   `<clusterName>-ha-service`. It speaks plain HTTP: put TLS in front of it, or add the CB Proxy.
+
+4. Check: `kubectl -n gpudb get kineticacluster <clusterName> -o jsonpath='{.status.ha}'` shows every
+   member `linked: true` on both sites once each can reach the other's address, and a table created on one
+   site appears on the other.
+
+5. Give every client both addresses
+   (`http://site-a.example.com:8082/gpudb-0,http://site-b.example.com:8082/gpudb-0`); see "How clients
+   connect".
+
+### Adding the CB Proxy
+
+A CB Proxy in front of each site terminates TLS and keeps the site's address answering while its database
+is down, by serving from the other site. Clients that cannot fail over then need only one address. On top
+of the two-site example:
+
+1. Two more Secrets per site:
+
+   ```bash
+   kubectl -n gpudb create secret generic cb-proxy-probe-auth --from-literal=auth='admin:<shared admin password>'
+   kubectl -n gpudb create secret tls site-tls --cert=<site certificate> --key=<site key>
+   ```
+
+2. Change the addresses to `https` (the member `url`s, `publicAddress`, `publicURLBase`) and replace
+   `doorman.install: false` with the block below. The whole file is shipped as
+   `examples/ha-site-with-cb-proxy.yaml`; site B swaps `doorman.ha.peer.host` as well.
+
+   ```yaml
    doorman:
      install: true
      listener:
@@ -261,15 +300,10 @@ site. Each site is reached at its own name, served by that site's CB Proxy on po
 
    Certificates from a public authority need neither. Client applications must trust the CA as well.
 
-3. Point DNS for `site-a.example.com` and `site-b.example.com` at the load balancer of each site's
-   `<clusterName>-doorman` Service.
-
-4. Check: `kubectl -n gpudb get kineticacluster <clusterName> -o jsonpath='{.status.ha}'` shows every
-   member `linked: true` on both sites once each can reach the other's address, and a table created on one
-   site appears on the other.
+3. Point DNS for each site's name at the load balancer of its `<clusterName>-doorman` Service instead.
 
 Ring rules: `config.ha.clusters` must list the same members in the same order on every install and
-include the install's own `clusterName`; `haRingName` is required; the ring size cannot change while
+include the install's own `clusterName`, which should equal `kineticacluster.name`; `haRingName` is required; the ring size cannot change while
 clusters run; Kafka must be reachable from every member and is a write-consistency dependency (writes
 during a Kafka outage are applied locally and not replicated).
 
@@ -282,8 +316,12 @@ in a pod. A member without a `url` (other than the install itself) is left out. 
 `config.ha`, a changed `url` takes effect when the database restarts.
 
 Ring status: every 30 seconds the operator asks each member for its status with the shared admin
-password and records the answer in `status.ha` of the KineticaCluster. `linked: true` means the member
-answered and reports HA ready; otherwise `message` says why.
+password and records the answer in `status.ha` of the KineticaCluster, under `members`. `linked: true`
+means the member answered and reports HA ready; otherwise `message` says why. Beside it, `enabled` and
+`ringName` say the operator has set this cluster up as a member of that ring, and `configHash` and
+`configTime` identify the HA files it last rendered for the database and when they last changed. The
+database loads those files when it starts, so a `configTime` later than the database's last start means a
+restart is still due. `status.ha` is removed when HA is turned off.
 
 Changing HA settings: the database reads `config.ha` only when it starts. A change on a running cluster is
 accepted and recorded as a `HAConfigChanged` warning event on the KineticaCluster, and takes effect at the
@@ -301,6 +339,11 @@ spec:
   regenerateDBConfig:
     restart: true
 ```
+
+### When another controller writes the HA settings
+
+If another controller writes `haRingName` and `config.ha` on the KineticaCluster, leave both out of the
+values (absent, not `null`). `helm upgrade` then leaves that controller's values alone.
 
 
 ### Enabling HA on installs that already exist
@@ -362,22 +405,22 @@ other change.
 Every site accepts reads and writes; nothing is primary or standby. What a client does when its site goes
 down depends on the client and on whether the site has a CB Proxy.
 
-- **With the CB Proxy (the two-site example).** Any client can be given one site's address. While that
-  site's database is down its proxy serves the requests from the other site, so clients that cannot fail
-  over (plain REST callers, tools pinned to one URL, JDBC with `DisableFailover=1`) keep working, and new
-  clients can still start against that address.
-- **Without the CB Proxy** (`doorman.install: false`). Expose each site's `<clusterName>-ha-service` on
-  port 8082 (`config.ha.service.type: LoadBalancer`), set `publicAddress`, `publicURLBase` and the other
-  member's `url` to that address, and give every client all site addresses
+- **Without the CB Proxy (the two-site example).** Each site's `<clusterName>-ha-service` is exposed on
+  port 8082 (`config.ha.service.type: LoadBalancer`), `publicAddress`, `publicURLBase` and the members'
+  `url`s are that address, and every client is given all site addresses
   (`http://site-a.example.com:8082/gpudb-0,http://site-b.example.com:8082/gpudb-0`); the values are
   shipped as `examples/ha-site-without-cb-proxy.yaml`. The Kinetica SDKs
   and the JDBC driver then fail over by themselves. A client given only one address learns the others
   while that site is up, but cannot start while it is down, and a client with failover switched off fails
-  until its site returns. The service speaks plain HTTP: put TLS in front of it, or keep the CB Proxy.
+  until its site returns. The service speaks plain HTTP: put TLS in front of it, or add the CB Proxy.
   Always use port 8082; with LDAP authentication never expose port 9191 to clients.
-- **One writing site.** To have a single site take all writes, give clients only that site's address
-  (with the CB Proxy), or list it first (without). This is a convention the clients keep, not something
-  the ring enforces.
+- **With the CB Proxy ("Adding the CB Proxy").** Any client can be given one site's address. While that
+  site's database is down its proxy serves the requests from the other site, so clients that cannot fail
+  over (plain REST callers, tools pinned to one URL, JDBC with `DisableFailover=1`) keep working, and new
+  clients can still start against that address.
+- **One writing site.** To have a single site take all writes, list it first in the clients' addresses
+  (without the CB Proxy), or give clients only that site's address (with it). This is a convention the
+  clients keep, not something the ring enforces.
 
 ### Internal authentication and the httpd front end
 

@@ -28250,6 +28250,21 @@ spec:
                 description: HA - HA ring link state written by the operator when
                   config.ha is enabled.
                 properties:
+                  configHash:
+                    description: |-
+                      ConfigHash - SHA-256 of the HA files the operator last rendered for the
+                      database (its ring settings and member addresses). The database reads
+                      them when it starts.
+                    type: string
+                  configTime:
+                    description: ConfigTime - When the operator first saw the rendered
+                      HA files at ConfigHash.
+                    format: date-time
+                    type: string
+                  enabled:
+                    description: Enabled - The operator has configured this cluster
+                      as an HA ring member.
+                    type: boolean
                   members:
                     description: Members - Per ring member, whether it answered the
                       last check.
@@ -28273,6 +28288,9 @@ spec:
                       - name
                       type: object
                     type: array
+                  ringName:
+                    description: RingName - The HA ring it is a member of.
+                    type: string
                 type: object
               hmStatus:
                 description: |-

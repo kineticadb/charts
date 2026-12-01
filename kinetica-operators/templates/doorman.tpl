@@ -602,7 +602,8 @@ spec:
                   key: {{ $rc.secretKey | default "auth" }}
 {{- end }}
 {{- $peerCA := and ($ha.enabled | default false) $peerHost }}
-{{- $caConfigMap := dig "gpudbCluster" "config" "ha" "caConfigMapName" "" ($root.Values.kineticacluster | default dict) }}
+{{- $haValues := dig "gpudbCluster" "config" "ha" dict ($root.Values.kineticacluster | default dict) | default dict }}
+{{- $caConfigMap := get $haValues "caConfigMapName" | default "" }}
 {{- if $peerCA }}
             # Extra certificate authorities for the ring peer's HTTPS address (a
             # private CA), on top of the image's public ones.

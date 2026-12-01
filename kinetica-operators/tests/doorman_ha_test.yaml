@@ -236,6 +236,16 @@ tests:
           path: spec.template.spec.serviceAccountName
           value: test-kc-doorman
 
+  - it: renders when the values set config.ha to null
+    template: kinetica_operators.yaml
+    set:
+      doorman.ha.enabled: true
+      doorman.ha.peer.host: ring-b-ha.example.com
+      doorman.ha.readyCheck.secretName: ring-probe-auth
+      kineticacluster.gpudbCluster.config.ha: null
+    asserts:
+      - notFailedTemplate: {}
+
   - it: mounts no peer CA without a peer
     template: kinetica_operators.yaml
     set:

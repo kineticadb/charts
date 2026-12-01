@@ -8,6 +8,18 @@ tests:
       - ../examples/ha-site-with-cb-proxy.yaml
     asserts:
       - equal:
+          path: metadata.name
+          value: site-a
+        template: charts/kineticacluster/templates/kineticacluster.yaml
+      - equal:
+          path: spec.gpudbCluster.clusterName
+          value: site-a
+        template: charts/kineticacluster/templates/kineticacluster.yaml
+      - equal:
+          path: spec.gpudbCluster.haRingName
+          value: example-ring
+        template: charts/kineticacluster/templates/kineticacluster.yaml
+      - equal:
           path: spec.gpudbCluster.config.ha.clusters[1].url
           value: https://site-b.example.com:8082/gpudb-0
         template: charts/kineticacluster/templates/kineticacluster.yaml
@@ -27,6 +39,18 @@ tests:
     values:
       - ../examples/ha-site-without-cb-proxy.yaml
     asserts:
+      - equal:
+          path: metadata.name
+          value: site-a
+        template: charts/kineticacluster/templates/kineticacluster.yaml
+      - equal:
+          path: spec.gpudbCluster.clusterName
+          value: site-a
+        template: charts/kineticacluster/templates/kineticacluster.yaml
+      - equal:
+          path: spec.gpudbCluster.haRingName
+          value: example-ring
+        template: charts/kineticacluster/templates/kineticacluster.yaml
       - equal:
           path: spec.gpudbCluster.config.ha.service.type
           value: LoadBalancer
