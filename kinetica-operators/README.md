@@ -127,6 +127,31 @@ You should be able to access the workbench at [http://local.kinetica](http://loc
 
 Admin credentials are provided via a pre-created Kubernetes secret (see `dbAdminUser.adminUserSecretName` in values).
 
+## Cluster-wide objects
+
+Most of what the chart installs is namespaced. The objects below are cluster-wide; each has a switch.
+The CRDs are cluster-wide too, so whoever runs `helm install` must be allowed to create them.
+
+Installed by default:
+
+| What | Cluster-wide objects | Switch | Without it |
+|---|---|---|---|
+| ingress-nginx subchart | ClusterRole and binding, IngressClass, admission webhook | `ingressNginx.install` | GAdmin, Reveal and Workbench are not published unless another ingress controller serves their Ingress objects |
+| cert-manager subchart | 13 ClusterRoles, 10 bindings, 2 webhook configurations; a Let's Encrypt ClusterIssuer only when `letsEncrypt.enabled` is set for the database or the Workbench | `certManager.install` | Turn off when the cluster already has cert-manager; the operator webhooks still need one |
+| Operator admission webhooks | 1 mutating and 1 validating webhook configuration | `dbOperator.webhooks.install` | No validation is lost; the webhook handlers are stubs and CRD schema validation is unaffected |
+| Support bundle | ClusterRole and binding: read Secrets, ConfigMaps, pods, pod logs, nodes, namespaces, storage classes and CRDs in every namespace, and create pods | `supportBundle.install` | No support bundles can be generated from the cluster |
+
+Off by default:
+
+| What | Cluster-wide objects | Switch |
+|---|---|---|
+| Node sizing discovery | ClusterRole `manager-role-nodes` (read nodes, update node status) | `dbOperator.rbac.installClusterRoles.nodes` |
+| Generated storage classes | ClusterRole `manager-role-storage-classes` (manage storage classes) | `dbOperator.rbac.installClusterRoles.storageClasses` |
+| Authenticated operator metrics | ClusterRoles `metrics-auth-role` and `metrics-reader`, and the Workbench operator's equivalents | `dbOperator.rbac.installClusterRoles.metricsAuth`, `wbOperator.rbac.installClusterRoles.metricsAuth` |
+| CRD update on upgrade | ClusterRole `upsert-crds-clusterrole` (get and update CRDs) | `upsertKineticaCrds.installRbac` |
+
+The Kafka HA ring needs none of these for the database path: the operator works with namespaced roles.
+
 ## Kafka HA ring (two or more installs)
 
 Two or more `kinetica-operators` installs can form a Kinetica HA ring over a customer-managed Kafka. The
