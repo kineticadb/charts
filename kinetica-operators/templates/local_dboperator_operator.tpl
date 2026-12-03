@@ -111,6 +111,8 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.serviceAccountName
+        - name: TRACE_URL
+          value: '{{ include "kinetica-operators.dboperator-trace-url" . }}'
         image: '{{ include "kinetica-operators.image" (dict "registry" (.Values.dbOperator.image.registry
           | default .Values.global.image.registry) "repository" .Values.dbOperator.image.repository
           "tag" .Values.dbOperator.image.tag "digest" .Values.dbOperator.image.digest)

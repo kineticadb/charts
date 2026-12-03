@@ -91,6 +91,8 @@ spec:
               fieldPath: spec.serviceAccountName
         - name: ENABLE_WEBHOOKS
           value: 'false'
+        - name: TRACE_URL
+          value: '{{ include "kinetica-operators.dboperator-trace-url" . }}'
         image: '{{ include "kinetica-operators.image" (dict "registry" (.Values.dbOperator.image.registry
           | default .Values.global.image.registry) "repository" .Values.dbOperator.image.repository
           "tag" .Values.dbOperator.image.tag "digest" .Values.dbOperator.image.digest)

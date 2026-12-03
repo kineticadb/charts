@@ -113,7 +113,9 @@ dbOperator:
   monitoring:
     type: "otel"
     otel:
-      url: "otel-collector.kinetica-system.svc.cluster.local:4317"
+      # host:port of an OTLP gRPC collector for the operator's traces. Empty: the chart's own
+      # collector when otelCollector.install is true, otherwise the operator sends no traces.
+      url: ""
   webhooks:
     # Deploy the operator's admission webhooks and their cert-manager objects
     # (Issuer + Certificates + webhook Service + Mutating/Validating configs).
