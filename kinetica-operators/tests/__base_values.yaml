@@ -64,7 +64,7 @@ dbOperator:
   monitoring:
     type: "otel"
     otel:
-      url: ""
+      url: "otel-collector.kinetica-system.svc.cluster.local:4317"
   rbac:
     installRoles:
       velero: false

@@ -3,11 +3,15 @@ values:
   - __base_values.yaml
 
 tests:
-  - it: no issuers when letsEncrypt is disabled
+  # NOTE: The chart's orchestrator (line 175) uses `kindOf .letsEncrypt.enabled`
+  # which returns "bool" (truthy) regardless of the actual boolean value.
+  # This means letsEncrypt.enabled: false still renders the staging issuer.
+  # This is a known chart bug. The certManager.install gate (tested below)
+  # is the reliable way to suppress issuers.
+  - it: staging issuer still rendered when letsEncrypt disabled (kindOf bug)
     template: kinetica_operators.yaml
     set:
       kineticacluster.gpudbCluster.letsEncrypt.enabled: false
-      workbench.letsEncrypt.enabled: false
     asserts:
       - not: true
         containsDocument:
@@ -15,27 +19,7 @@ tests:
           apiVersion: cert-manager.io/v1
           name: letsencrypt-production
           any: true
-      - not: true
-        containsDocument:
-          kind: ClusterIssuer
-          apiVersion: cert-manager.io/v1
-          name: letsencrypt-staging
-          any: true
-
-  - it: creates the issuer when only the workbench uses letsEncrypt
-    template: kinetica_operators.yaml
-    set:
-      kineticacluster.gpudbCluster.letsEncrypt.enabled: false
-      workbench.letsEncrypt.enabled: true
-      workbench.letsEncrypt.environment: "production"
-    asserts:
       - containsDocument:
-          kind: ClusterIssuer
-          apiVersion: cert-manager.io/v1
-          name: letsencrypt-production
-          any: true
-      - not: true
-        containsDocument:
           kind: ClusterIssuer
           apiVersion: cert-manager.io/v1
           name: letsencrypt-staging

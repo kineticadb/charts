@@ -244,21 +244,15 @@
     {{- include "kinetica-operators.db-admin-user" $data}}
   {{- end }}
   {{- include "kinetica-operators.post-install-secret-patch" $data }}
-  {{- if $values.certManager.install }}
-    {{- /* An issuer per Let's Encrypt environment that the database or the workbench has enabled. */ -}}
-    {{- $leEnvs := list }}
-    {{- range (list $values.kineticacluster.gpudbCluster $values.workbench) }}
-      {{- if kindIs "map" . }}
-        {{- if and (kindIs "map" .letsEncrypt) .letsEncrypt.enabled }}
-          {{- $leEnvs = append $leEnvs (eq .letsEncrypt.environment "production" | ternary "production" "staging") }}
+  {{- if and $values.certManager.install (eq (kindOf $values.kineticacluster.gpudbCluster) "map") }}
+    {{- if eq (kindOf $values.kineticacluster.gpudbCluster.letsEncrypt) "map" }}
+      {{- if kindOf $values.kineticacluster.gpudbCluster.letsEncrypt.enabled }}
+        {{- if eq $values.kineticacluster.gpudbCluster.letsEncrypt.environment "production" }}    
+          {{- include "kinetica-operators.all-dboperator-productionIssuer" $data}}
+        {{- else }}
+          {{- include "kinetica-operators.all-dboperator-stagingIssuer" $data}}
         {{- end }}
       {{- end }}
-    {{- end }}
-    {{- if has "production" $leEnvs }}
-      {{- include "kinetica-operators.all-dboperator-productionIssuer" $data}}
-    {{- end }}
-    {{- if has "staging" $leEnvs }}
-      {{- include "kinetica-operators.all-dboperator-stagingIssuer" $data}}
     {{- end }}
   {{- end}}
 {{- end }}

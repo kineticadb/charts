@@ -102,19 +102,3 @@ Usage: {{ include "kinetica-operators.resolveLicense" (dict "Values" .Values "Re
 {{- end -}}
 {{- end -}}
 
-{{/*
-Address the DB operator sends its traces to; empty turns tracing off.
-An address given in dbOperator.monitoring.otel.url wins; otherwise the chart's own
-collector is used when it is installed.
-*/}}
-{{- define "kinetica-operators.dboperator-trace-url" -}}
-{{- $monitoring := .Values.dbOperator.monitoring | default dict -}}
-{{- if eq ($monitoring.type | default "otel") "otel" -}}
-  {{- $url := dig "otel" "url" "" $monitoring -}}
-  {{- if $url -}}
-    {{- $url -}}
-  {{- else if .Values.otelCollector.install -}}
-    {{- printf "otel-collector.%s.svc.cluster.local:4317" .Release.Namespace -}}
-  {{- end -}}
-{{- end -}}
-{{- end -}}
