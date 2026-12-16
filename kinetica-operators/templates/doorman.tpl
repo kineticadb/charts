@@ -12,6 +12,8 @@ generate for ingressController "nginx" (same table as gateway.tpl):
 
   gadmin     /<pathPrefix>/gadmin -> <cluster>-gadmin-service:8080, prefix stripped
   ranks      /<clusterName>/gpudb-N[/hostmanager] -> <cluster>-rankN-service:8082/9300 (rank0..rank<replicas>)
+             authentication.type Internal: no httpd runs on 8082, so /<clusterName>/gpudb-N
+             goes to the rank's own port 9191+N with the whole prefix stripped
   workbench  sub-path: /<pathPrefix> catch-all (prefix stripped); root: /workbench -> <wbName>-workbench-service:8000
 
 Rules are listed longest-prefix-first so both first-match and Gateway-API
@@ -48,6 +50,9 @@ Workbench remains prefix-aware via its BASE_PATH env.
 {{- /* dboperator creates rank ingresses for rank0..rank<replicas> INCLUSIVE */}}
 {{- $ranks := add1 (int (dig "gpudbCluster" "replicas" 1 $values.kineticacluster)) }}
 {{- if $dm.ranks }}{{- $ranks = int $dm.ranks }}{{- end }}
+{{- /* Same rule as the dboperator (rankIngressBackendPortName): only Internal
+       auth runs without the httpd front end. */}}
+{{- $internalAuth := eq (($values.kineticacluster.authentication | default dict).type | default "LDAP") "Internal" }}
 managementPort: 2222
 ha:
   enabled: false
@@ -84,7 +89,7 @@ upstreams:
     host: {{ $clusterName }}-rank{{ $i }}-service.{{ $ns }}.svc.{{ $clusterDomain }}.
     ports:
       - name: http
-        port: 8082
+        port: {{ if $internalAuth }}{{ add 9191 $i }}{{ else }}8082{{ end }}
         transport: HTTP
       - name: hostmanager
         port: 9300
@@ -120,7 +125,7 @@ pipelines:
             path:
               type: ReplacePrefixMatch
               replacePrefixMatch: /{{ $clusterName }}/gpudb-{{ $i }}
-              replacement: /gpudb-{{ $i }}
+              replacement: {{ if $internalAuth }}/{{ else }}/gpudb-{{ $i }}{{ end }}
 {{- end }}
 {{- if $prefix }}
   strip-gadmin:

@@ -43,3 +43,71 @@ tests:
         documentSelector:
           path: metadata.name
           value: test-kc-doorman-config
+
+  # LDAP: the database's httpd front end (8082) picks the rank from the
+  # /gpudb-N prefix, so the proxy keeps that prefix.
+  - it: LDAP auth sends rank routes to the httpd front end on 8082
+    template: kinetica_operators.yaml
+    asserts:
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "name: rank1\\n\\s*host: [^\\n]*\\n\\s*ports:\\n\\s*- name: http\\n\\s*port: 8082\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "replacePrefixMatch: /test-kc/gpudb-1\\n\\s*replacement: /gpudb-1\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+
+  # Internal: no httpd runs, so each rank route goes to that rank's own port
+  # (9191+N) with the whole prefix stripped. Three database pods = rank0..rank3.
+  - it: Internal auth sends rank routes to each rank's own port
+    template: kinetica_operators.yaml
+    set:
+      kineticacluster:
+        authentication:
+          type: Internal
+        gpudbCluster:
+          replicas: 3
+    asserts:
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "name: rank0\\n\\s*host: [^\\n]*\\n\\s*ports:\\n\\s*- name: http\\n\\s*port: 9191\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "name: rank3\\n\\s*host: [^\\n]*\\n\\s*ports:\\n\\s*- name: http\\n\\s*port: 9194\\n\\s*transport: HTTP\\n\\s*- name: hostmanager\\n\\s*port: 9300\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "replacePrefixMatch: /test-kc/gpudb-3\\n\\s*replacement: /\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+      - notMatchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "port: 8082|replacement: /gpudb-"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
+
+  # The dboperator treats a missing authentication block as LDAP.
+  - it: unset authentication is treated as LDAP
+    template: kinetica_operators.yaml
+    set:
+      kineticacluster:
+        authentication: null
+    asserts:
+      - matchRegex:
+          path: data["circuitbreaker.yaml"]
+          pattern: "name: rank0\\n\\s*host: [^\\n]*\\n\\s*ports:\\n\\s*- name: http\\n\\s*port: 8082\\n"
+        documentSelector:
+          path: metadata.name
+          value: test-kc-doorman-config
