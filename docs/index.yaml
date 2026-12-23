@@ -45,6 +45,38 @@ entries:
     - https://kineticadb.github.io/charts/7.2/kinetica-operators-72.3.27-rc.4.tgz
     version: 72.3.27-rc.4
   - apiVersion: v2
+    appVersion: 7.2.3.27.20261218082333.ga
+    created: "2026-12-23T01:46:21.864492445Z"
+    dependencies:
+    - condition: openldap.install
+      name: openldap
+      repository: ""
+    - condition: certManager.install
+      name: cert-manager
+      repository: ""
+    - condition: ingressNginx.install
+      name: ingress-nginx
+      repository: ""
+    - condition: gpuOperator.install
+      name: gpu-operator
+      repository: ""
+    - condition: supportBundle.install
+      name: support-bundle
+      repository: ""
+    - condition: kineticacluster.install
+      name: kineticacluster
+      repository: ""
+    - condition: workbench.install
+      name: workbench
+      repository: ""
+    description: A Helm chart for deploying Kinetica Operators
+    digest: 38d65ea57f2679f8eea119f0e835cc51addb019feaf3ffc03641dd9a9eb5bfc1
+    name: kinetica-operators
+    type: application
+    urls:
+    - https://kineticadb.github.io/charts/7.2/kinetica-operators-72.3.27-dev.5.tgz
+    version: 72.3.27-dev.5
+  - apiVersion: v2
     appVersion: 7.2.3.25.20261124082910.ga
     created: "2026-12-16T03:48:29.416763677Z"
     dependencies:
@@ -9540,4 +9572,4 @@ entries:
     urls:
     - https://kineticadb.github.io/charts/7.2/kinetica-operators-0.0.0.tgz
     version: 0.0.0
-generated: "2026-12-17T21:12:09.932056042Z"
+generated: "2026-12-23T01:46:21.756050901Z"

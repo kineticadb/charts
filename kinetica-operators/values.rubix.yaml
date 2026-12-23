@@ -103,6 +103,8 @@ kineticacluster:
     syslog:
       enabled: false
   name: kinetica-apollo-entity
+  reveal:
+    isEnabled: false
 
 kubeStateMetrics:
   install: false
