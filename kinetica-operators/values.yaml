@@ -19,8 +19,8 @@ global:
   defaultStorageClass: ""
   kineticaClusterName: ""  # Set to cluster name for sub-path multi-tenancy SPP routing
   image:
-    registry: &imageRegistry "docker.io/kineticastagingcloud"
-    tag: &imageTag "v7.2.3-27.rc-6"
+    registry: &imageRegistry "kinetica.azurecr.io/dev"
+    tag: &imageTag "v7.2.3-27.dev-7"
 
 upsertKineticaCrds:
   enabled: false
@@ -242,7 +242,7 @@ doorman:
     # lockstep.
     registry: *imageRegistry
     repository: circuit-breaker
-    tag: "doorman-20261215-2"
+    tag: "doorman-20261231"
     pullPolicy: IfNotPresent
   imagePullSecrets: []
   # HA default: two replicas behind the one Service, spread across nodes when
